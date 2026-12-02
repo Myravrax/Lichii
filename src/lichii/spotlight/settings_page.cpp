@@ -1460,7 +1460,7 @@ SettingsPage::SettingsPage(QWidget* parent, bool per_game) : QWidget(parent) {
     mode_layout->addWidget(advanced_mode);
     header_row->addWidget(mode_switch, 0, Qt::AlignTop);
     if (ClientFrame()) {
-        header_bar->AddWindowControls(header_row);
+        header_bar->AddWindowControls(header_row, WindowDragBar::WindowControlSet::CloseOnly);
         header_row->itemAt(header_row->count() - 1)->setAlignment(Qt::AlignTop);
         edges = new FrameEdges(this);
     }

@@ -469,7 +469,8 @@ Qt::Edges FrameEdges::EdgesAt(QPoint point) const {
 
 WindowDragBar::WindowDragBar(QWidget* parent) : QWidget(parent) {}
 
-void WindowDragBar::AddWindowControls(QHBoxLayout* row) {
+void WindowDragBar::AddWindowControls(QHBoxLayout* row, WindowControlSet set) {
+    control_set = set;
     if (!ClientFrame()) {
         return;
     }
@@ -483,8 +484,10 @@ void WindowDragBar::AddWindowControls(QHBoxLayout* row) {
         button->setAccessibleName(description);
         controls->addWidget(button);
     };
-    add(Minimize, QWidget::tr("Minimize window"));
-    add(Maximize, QWidget::tr("Maximize or restore window"));
+    if (set == WindowControlSet::All) {
+        add(Minimize, QWidget::tr("Minimize window"));
+        add(Maximize, QWidget::tr("Maximize or restore window"));
+    }
     add(Close, QWidget::tr("Close window"));
     row->addLayout(controls);
 }
@@ -520,7 +523,8 @@ void WindowDragBar::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void WindowDragBar::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (ClientFrame() && event->button() == Qt::LeftButton) {
+    if (ClientFrame() && control_set == WindowControlSet::All &&
+        event->button() == Qt::LeftButton) {
         drag_pending = false;
         ToggleMaximized(window());
         event->accept();
