@@ -378,21 +378,13 @@ QString FieldStyle(const QString& type) {
              CssColor(Color::OnAccent()), CssColor(Color::TextFaint()));
 }
 
-QWidget* NumberField(QAbstractSpinBox* editor) {
+QWidget* NumberField(QAbstractSpinBox* editor, bool step_buttons, Qt::Alignment alignment) {
     auto* field = new FieldPill(editor);
     auto* layout = new QHBoxLayout(field);
-    layout->setContentsMargins(4, 4, 4, 4);
+    layout->setContentsMargins(step_buttons ? 4 : 8, 4, step_buttons ? 4 : 8, 4);
     layout->setSpacing(2);
-    auto* minus = new CircleButton(QStringLiteral("minus"), 26);
-    auto* plus = new CircleButton(QStringLiteral("plus"), 26);
-    for (auto* step : {minus, plus}) {
-        step->setFocusPolicy(Qt::NoFocus);
-        step->setAutoRepeat(true);
-    }
-    minus->setAccessibleName(SettingsPage::tr("Decrease"));
-    plus->setAccessibleName(SettingsPage::tr("Increase"));
     editor->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    editor->setAlignment(Qt::AlignCenter);
+    editor->setAlignment(alignment);
     editor->setFrame(false);
     editor->setFont(Font(13, 600));
     // With a style sheet and NoButtons, Qt leaves the line edit 1 px wide unless the buttons
@@ -403,15 +395,29 @@ QWidget* NumberField(QAbstractSpinBox* editor) {
                                          "border; width: 0px; }")
                               .arg(type));
     editor->setMinimumWidth(56);
-    QObject::connect(minus, &QAbstractButton::clicked, editor, &QAbstractSpinBox::stepDown);
-    QObject::connect(plus, &QAbstractButton::clicked, editor, &QAbstractSpinBox::stepUp);
-    layout->addWidget(minus);
-    layout->addWidget(editor, 1);
-    layout->addWidget(plus);
-    const auto sync_width = [field, editor] {
+    if (step_buttons) {
+        auto* minus = new CircleButton(QStringLiteral("minus"), 26);
+        auto* plus = new CircleButton(QStringLiteral("plus"), 26);
+        for (auto* step : {minus, plus}) {
+            step->setFocusPolicy(Qt::NoFocus);
+            step->setAutoRepeat(true);
+        }
+        minus->setAccessibleName(SettingsPage::tr("Decrease"));
+        plus->setAccessibleName(SettingsPage::tr("Increase"));
+        QObject::connect(minus, &QAbstractButton::clicked, editor, &QAbstractSpinBox::stepDown);
+        QObject::connect(plus, &QAbstractButton::clicked, editor, &QAbstractSpinBox::stepUp);
+        layout->addWidget(minus);
+        layout->addWidget(editor, 1);
+        layout->addWidget(plus);
+    } else {
+        layout->addWidget(editor, 1);
+    }
+    const auto sync_width = [field, editor, step_buttons] {
         const int text = editor->fontMetrics().horizontalAdvance(editor->text());
-        const int extra = qobject_cast<QDateTimeEdit*>(editor) != nullptr ? 124 : 96;
-        field->setFixedWidth(qBound(132, text + extra, 300));
+        const int extra = qobject_cast<QDateTimeEdit*>(editor) != nullptr
+                              ? 124
+                              : (step_buttons ? 96 : 24);
+        field->setFixedWidth(qBound(step_buttons ? 132 : 80, text + extra, 300));
     };
     sync_width();
     if (auto* spin = qobject_cast<QSpinBox*>(editor)) {
@@ -3020,6 +3026,19 @@ void SettingsPage::WatchOverride(ConfigurationShared::Widget* source, QWidget* c
 }
 
 QWidget* SettingsPage::BindSetting(ConfigurationShared::Widget* source) {
+    QString special_value;
+    if (source->SettingId() == Settings::values.fps_limit.Id()) {
+        special_value = tr("Auto");
+    } else if (source->SettingId() == Settings::values.frame_gen_target_rate.Id()) {
+        special_value = tr("Off");
+    }
+    if (!special_value.isEmpty()) {
+        for (auto* spinbox : {source->spinbox, source->slider_spinbox}) {
+            if (spinbox != nullptr && spinbox->specialValueText().isEmpty()) {
+                spinbox->setSpecialValueText(special_value);
+            }
+        }
+    }
     QWidget* editor = nullptr;
     if (source->combobox != nullptr) {
         editor = BindCombo(source->combobox, {}, [source](const QComboBox& combo, int index) {
@@ -3030,21 +3049,26 @@ QWidget* SettingsPage::BindSetting(ConfigurationShared::Widget* source) {
             return tr("Global · %1").arg(label);
         });
     } else if (auto* slider = source->slider) {
-        const auto labels = source->findChildren<QLabel*>();
-        QLabel* feedback = labels.size() >= 2 ? labels.back() : nullptr;
-        auto* value = Text(feedback ? feedback->text() : QString::number(slider->value()), 13, 600);
-        value->setMinimumWidth(44);
-        value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        connect(slider, &QSlider::valueChanged, value, [slider, value, feedback] {
-            value->setText(feedback ? feedback->text() : QString::number(slider->value()));
-        });
-        editor = new QWidget;
-        editor->setProperty("spotlightTransparent", true);
-        auto* horizontal = new QHBoxLayout(editor);
-        horizontal->setContentsMargins(0, 0, 0, 0);
-        horizontal->setSpacing(6);
-        horizontal->addWidget(BindSlider(slider));
-        horizontal->addWidget(value);
+        if (source->slider_spinbox != nullptr) {
+            editor = BindSlider(slider, source->slider_spinbox);
+        } else {
+            const auto labels = source->findChildren<QLabel*>();
+            QLabel* feedback = labels.size() >= 2 ? labels.back() : nullptr;
+            auto* value =
+                Text(feedback ? feedback->text() : QString::number(slider->value()), 13, 600);
+            value->setMinimumWidth(44);
+            value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            connect(slider, &QSlider::valueChanged, value, [slider, value, feedback] {
+                value->setText(feedback ? feedback->text() : QString::number(slider->value()));
+            });
+            editor = new QWidget;
+            editor->setProperty("spotlightTransparent", true);
+            auto* horizontal = new QHBoxLayout(editor);
+            horizontal->setContentsMargins(0, 0, 0, 0);
+            horizontal->setSpacing(6);
+            horizontal->addWidget(BindSlider(slider));
+            horizontal->addWidget(value);
+        }
     } else if (source->spinbox != nullptr || source->double_spinbox != nullptr ||
                source->date_time_edit != nullptr) {
         QWidget* spin = source->spinbox;
@@ -3055,10 +3079,6 @@ QWidget* SettingsPage::BindSetting(ConfigurationShared::Widget* source) {
             spin = source->date_time_edit;
         }
         editor = BindSpin(spin);
-        if (source->SettingId() == Settings::values.fps_limit.Id() &&
-            source->spinbox->specialValueText().isEmpty()) {
-            editor->findChild<QSpinBox*>()->setSpecialValueText(tr("Auto"));
-        }
     } else if (source->line_edit != nullptr) {
         editor = BindLineEdit(source->line_edit);
     } else if (!source->radio_buttons.empty()) {
@@ -3141,7 +3161,7 @@ void SettingsPage::RefreshOverride(QWidget* combined) {
     }
 }
 
-QWidget* SettingsPage::BindSpin(QWidget* source) {
+QWidget* SettingsPage::BindSpin(QWidget* source, bool step_buttons, Qt::Alignment alignment) {
     source->setProperty("spotlightBound", true);
     QAbstractSpinBox* proxy = nullptr;
     if (auto* spin = qobject_cast<QSpinBox*>(source)) {
@@ -3182,12 +3202,14 @@ QWidget* SettingsPage::BindSpin(QWidget* source) {
     if (proxy == nullptr) {
         return nullptr;
     }
-    auto* field = NumberField(proxy);
+    proxy->setAccessibleName(source->accessibleName());
+    auto* field = NumberField(proxy, step_buttons, alignment);
+    field->setAccessibleName(source->accessibleName());
     MirrorEnabled(source, field);
     return field;
 }
 
-QWidget* SettingsPage::BindSlider(QSlider* source) {
+QWidget* SettingsPage::BindSlider(QSlider* source, bool step_buttons) {
     source->setProperty("spotlightBound", true);
     auto* proxy = new SlimSlider;
     proxy->setRange(source->minimum(), source->maximum());
@@ -3202,21 +3224,36 @@ QWidget* SettingsPage::BindSlider(QSlider* source) {
             emit source->actionTriggered(QAbstractSlider::SliderMove);
         }
     });
-    auto* minus = new GlyphButton(QStringLiteral("\u2212"));
-    auto* plus = new GlyphButton(QStringLiteral("+"));
-    connect(minus, &QAbstractButton::clicked, proxy,
-            [proxy] { proxy->triggerAction(QAbstractSlider::SliderSingleStepSub); });
-    connect(plus, &QAbstractButton::clicked, proxy,
-            [proxy] { proxy->triggerAction(QAbstractSlider::SliderSingleStepAdd); });
     auto* control = new QWidget;
     control->setProperty("spotlightTransparent", true);
     auto* layout = new QHBoxLayout(control);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
-    layout->addWidget(minus);
-    layout->addWidget(proxy);
-    layout->addWidget(plus);
+    if (step_buttons) {
+        auto* minus = new GlyphButton(QStringLiteral("\u2212"));
+        auto* plus = new GlyphButton(QStringLiteral("+"));
+        connect(minus, &QAbstractButton::clicked, proxy,
+                [proxy] { proxy->triggerAction(QAbstractSlider::SliderSingleStepSub); });
+        connect(plus, &QAbstractButton::clicked, proxy,
+                [proxy] { proxy->triggerAction(QAbstractSlider::SliderSingleStepAdd); });
+        layout->addWidget(minus);
+        layout->addWidget(proxy);
+        layout->addWidget(plus);
+    } else {
+        layout->addWidget(proxy);
+    }
     MirrorEnabled(source, control);
+    return control;
+}
+
+QWidget* SettingsPage::BindSlider(QSlider* source, QAbstractSpinBox* value, bool step_buttons) {
+    auto* control = new QWidget;
+    control->setProperty("spotlightTransparent", true);
+    auto* layout = new QHBoxLayout(control);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(BindSlider(source, step_buttons), 1);
+    layout->addWidget(BindSpin(value, false));
     return control;
 }
 
