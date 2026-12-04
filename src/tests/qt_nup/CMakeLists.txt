@@ -15,6 +15,8 @@ add_executable(nup_dialog_tests
     ../../lichii/spotlight/dialog.cpp
     ../../lichii/spotlight/dither.cpp
     ../../lichii/spotlight/dither.h
+    ../../lichii/spotlight/ingame_menu.cpp
+    ../../lichii/spotlight/ingame_menu.h
     ../../lichii/spotlight/menu.cpp
     ../../lichii/spotlight/notice.cpp
     ../../lichii/spotlight/settings_page.cpp

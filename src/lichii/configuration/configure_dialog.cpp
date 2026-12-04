@@ -1998,34 +1998,28 @@ void ConfigureDialog::BuildGeneral(int general, int library, int controls) {
     background_tone->setSingleStep(5);
     background_tone->setPageStep(25);
     background_tone->setValue(UISettings::values.background_tone.GetValue() * tone_sign);
-    auto* tone_value = SettingsPage::Text({}, 13, 600);
-    tone_value->setMinimumWidth(52);
-    tone_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    const auto show_tone = [tone_value](int value) {
-        tone_value->setText(value == 0  ? tr("Default")
-                            : value > 0 ? QStringLiteral("+%1").arg(value)
-                                        : QStringLiteral("\u2212%1").arg(-value));
-    };
-    show_tone(background_tone->value());
+    auto* tone_value = new QSpinBox(this);
+    tone_value->setRange(background_tone->minimum(), background_tone->maximum());
+    tone_value->setSingleStep(background_tone->singleStep());
+    tone_value->setAccessibleName(tr("Background brightness"));
+    tone_value->setToolTip(tr("0 uses the default look."));
+    ConfigurationShared::LinkSliderToSpinBox(
+        background_tone, tone_value, {}, {},
+        ConfigurationShared::SliderBindingInitialSource::Slider);
+    auto* tone_control = SettingsPage::BindSlider(background_tone, tone_value);
+    tone_control->setToolTip(tone_value->toolTip());
+    tone_value->hide();
     auto* preview = new QTimer(background_tone);
     preview->setSingleShot(true);
     preview->setInterval(50);
     connect(preview, &QTimer::timeout, this, &ConfigureDialog::BackgroundTonePreviewed);
     connect(background_tone, &QSlider::valueChanged, this,
-            [show_tone, preview, tone_sign](int value) {
-                show_tone(value);
+            [preview, tone_sign](int value) {
                 Spotlight::SetBackgroundTone(value * tone_sign);
                 if (!preview->isActive()) {
                     preview->start();
                 }
             });
-    auto* tone_control = new QWidget;
-    tone_control->setProperty("spotlightTransparent", true);
-    auto* tone_layout = new QHBoxLayout(tone_control);
-    tone_layout->setContentsMargins(0, 0, 0, 0);
-    tone_layout->setSpacing(6);
-    tone_layout->addWidget(SettingsPage::BindSlider(background_tone));
-    tone_layout->addWidget(tone_value);
     SettingsPage::AddRow(look_rows, tr("Background brightness"),
                          tr("Lift the dark look towards grey, or soften the light look's white"),
                          QStringLiteral("sun"), Tints::Gold(), tone_control);

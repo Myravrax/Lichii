@@ -3,13 +3,17 @@
 
 #include <QFile>
 #include <QApplication>
+#include <QAction>
+#include <QAbstractSlider>
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QLineEdit>
 #include <QLocale>
+#include <QMenu>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSlider>
+#include <QStackedWidget>
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
@@ -25,6 +29,7 @@
 #include "lichii/configuration/configure_post_processing.h"
 #include "lichii/configuration/shared_widget.h"
 #include "lichii/nup_dialogs.h"
+#include "lichii/spotlight/ingame_menu.h"
 #include "lichii/spotlight/settings_page.h"
 #include "video_core/post_processing/fx_chain.h"
 #include "video_core/post_processing/fx_effect.h"
@@ -68,6 +73,8 @@ private slots:
     void offStepValueSurvivesSliderBinding();
     void integerSpinProxyUsesNormalizedSource();
     void doubleSpinProxyUsesNormalizedSource();
+    void inGameVolumeNumberFieldStaysSynchronized();
+    void audioMenuVolumeNumberFieldStaysSynchronized();
     void postProcessingEditPersistsWhenSliderDoesNotMove();
 };
 
@@ -301,6 +308,119 @@ void NupDialogTest::doubleSpinProxyUsesNormalizedSource() {
 
     QCOMPARE(source.value(), 2.0);
     QCOMPARE(proxy->value(), 2.0);
+}
+
+void NupDialogTest::inGameVolumeNumberFieldStaysSynchronized() {
+    QAction pause(QStringLiteral("Pause"), this);
+    QAction restart(QStringLiteral("Restart"), this);
+    QAction stop(QStringLiteral("Stop"), this);
+    QAction capture(QStringLiteral("Capture"), this);
+    QAction fullscreen(QStringLiteral("Fullscreen"), this);
+    QAction frame_gen_action(QStringLiteral("Frame generation"), this);
+    QAction turbo(QStringLiteral("Turbo"), this);
+    QAction effects_action(QStringLiteral("Effects"), this);
+    QAction settings(QStringLiteral("Settings"), this);
+    QAction decrease(QStringLiteral("Volume down"), this);
+    QAction increase(QStringLiteral("Volume up"), this);
+    QAction mute(QStringLiteral("Mute"), this);
+    QAction reset(QStringLiteral("Reset volume"), this);
+    QAction rescan(QStringLiteral("Rescan"), this);
+    QAction performance(QStringLiteral("Performance overlay"), this);
+    QMenu renderer;
+    QMenu filter;
+    QMenu frame_gen;
+    QMenu accuracy;
+    QMenu anti_aliasing;
+    QMenu effects;
+    QMenu audio;
+    QMenu speed;
+    QMenu session;
+
+    Spotlight::InGameControls controls{
+        .renderer = &renderer,
+        .filter = &filter,
+        .frame_gen = &frame_gen,
+        .accuracy = &accuracy,
+        .anti_aliasing = &anti_aliasing,
+        .effects = &effects,
+        .settings = &settings,
+        .decrease_volume = &decrease,
+        .increase_volume = &increase,
+        .mute = &mute,
+        .reset_volume = &reset,
+        .audio = &audio,
+        .speed = &speed,
+        .session = &session,
+        .rescan = &rescan,
+        .performance_overlay = &performance,
+    };
+    Spotlight::InGameMenu::Actions actions{
+        .pause = &pause,
+        .restart = &restart,
+        .stop = &stop,
+        .capture = &capture,
+        .fullscreen = &fullscreen,
+        .frame_gen = &frame_gen_action,
+        .turbo = &turbo,
+        .effects = &effects_action,
+        .controls = controls,
+    };
+    Spotlight::InGameMenu menu(actions, nullptr);
+    auto* track = menu.findChild<QAbstractSlider*>(QStringLiteral("volume_track"));
+    auto* field = menu.findChild<QWidget*>(QStringLiteral("volume_value_field"));
+    auto* number = field != nullptr ? field->findChild<QSpinBox*>() : nullptr;
+    auto* display = menu.findChild<QStackedWidget*>(QStringLiteral("volume_value_display"));
+    QVERIFY(track);
+    QVERIFY(field);
+    QVERIFY(number);
+    QVERIFY(display);
+
+    QSignalSpy volume_changed(&menu, &Spotlight::InGameMenu::VolumeChanged);
+    QVERIFY(volume_changed.isValid());
+    menu.SetVolume(63, false);
+    QCOMPARE(track->value(), 63);
+    QCOMPARE(number->value(), 63);
+    QCOMPARE(display->currentWidget(), field);
+    QCOMPARE(volume_changed.size(), 0);
+
+    number->setValue(118);
+    QCOMPARE(track->value(), 118);
+    QCOMPARE(volume_changed.size(), 1);
+    QCOMPARE(volume_changed.takeFirst().at(0).toInt(), 118);
+
+    track->setValue(74);
+    QCOMPARE(number->value(), 74);
+    QCOMPARE(volume_changed.size(), 1);
+
+    menu.SetVolume(52, true);
+    QCOMPARE(track->value(), 52);
+    QCOMPARE(number->value(), 52);
+    QVERIFY(display->currentWidget() != field);
+    QCOMPARE(volume_changed.size(), 1);
+    menu.SetVolume(81, false);
+    QCOMPARE(display->currentWidget(), field);
+    QCOMPARE(number->value(), 81);
+    QCOMPARE(volume_changed.size(), 1);
+}
+
+void NupDialogTest::audioMenuVolumeNumberFieldStaysSynchronized() {
+    Spotlight::VolumeBlock volume_block(nullptr);
+    auto* track = volume_block.Track();
+    auto* field = volume_block.findChild<QWidget*>(QStringLiteral("volume_value_field"));
+    auto* number = field != nullptr ? field->findChild<QSpinBox*>() : nullptr;
+    QVERIFY(track);
+    QVERIFY(field);
+    QVERIFY(number);
+
+    volume_block.SetVolume(48);
+    QCOMPARE(track->value(), 48);
+    QCOMPARE(number->value(), 48);
+
+    number->setValue(136);
+    QCOMPARE(track->value(), 136);
+
+    track->setValue(72);
+    QCOMPARE(number->value(), 72);
 }
 
 void NupDialogTest::postProcessingEditPersistsWhenSliderDoesNotMove() {

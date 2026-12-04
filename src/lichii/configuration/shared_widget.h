@@ -16,6 +16,7 @@
 #include <qobjectdefs.h>
 #include "qt_common/config/shared_translation.h"
 
+class QAbstractSlider;
 class QCheckBox;
 class QComboBox;
 class QDateTimeEdit;
@@ -56,12 +57,12 @@ enum class SliderBindingInitialSource {
     Slider,
 };
 
-void LinkSliderToSpinBox(QSlider* slider, QSpinBox* spinbox,
+void LinkSliderToSpinBox(QAbstractSlider* slider, QSpinBox* spinbox,
                          std::function<int(int)> slider_to_value = {},
                          std::function<int(int)> value_to_slider = {},
                          SliderBindingInitialSource initial_source =
                              SliderBindingInitialSource::SpinBox);
-void LinkSliderToSpinBox(QSlider* slider, QDoubleSpinBox* spinbox,
+void LinkSliderToSpinBox(QAbstractSlider* slider, QDoubleSpinBox* spinbox,
                          std::function<double(int)> slider_to_value = {},
                          std::function<int(double)> value_to_slider = {},
                          SliderBindingInitialSource initial_source =
