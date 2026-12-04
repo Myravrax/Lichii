@@ -59,16 +59,6 @@ QString SlotLabel(const VideoCore::FxEffectDesc& effect, const std::string& tech
     return name + QStringLiteral(" · ") + QString::fromStdString(technique);
 }
 
-int DecimalPlaces(double value) {
-    constexpr int MaxDecimals = 8;
-    QString text = QString::number(value, 'f', MaxDecimals);
-    while (text.endsWith(QLatin1Char('0'))) {
-        text.chop(1);
-    }
-    const int decimal = text.indexOf(QLatin1Char('.'));
-    return decimal < 0 ? 0 : text.size() - decimal - 1;
-}
-
 } // Anonymous namespace
 
 ConfigurePostProcessing::ConfigurePostProcessing(QWidget* parent) : Spotlight::Dialog(parent) {
@@ -443,9 +433,7 @@ void ConfigurePostProcessing::BuildUniformRow(int index, const VideoCore::FxUnif
             value_field = spinbox;
         } else {
             auto* spinbox = new QDoubleSpinBox(sources);
-            const int decimals =
-                std::max({DecimalPlaces(minimum), DecimalPlaces(maximum), DecimalPlaces(step)});
-            spinbox->setDecimals(decimals);
+            spinbox->setDecimals(3);
             spinbox->setRange(minimum, maximum);
             spinbox->setSingleStep(step);
             spinbox->setValue(value[component]);

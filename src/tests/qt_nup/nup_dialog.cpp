@@ -6,6 +6,7 @@
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QLineEdit>
+#include <QLocale>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSlider>
@@ -365,6 +366,8 @@ void NupDialogTest::postProcessingEditPersistsWhenSliderDoesNotMove() {
         }
     }
     QVERIFY(field);
+    field->setLocale(QLocale::c());
+    QCOMPARE(field->cleanText(), QStringLiteral("0.320"));
     QCOMPARE(qRound(field->value() * 100), 32);
     QCOMPARE(VideoCore::FxChain::Instance().GetValue(0, "EdgeStrength")[0], 0.32f);
 
