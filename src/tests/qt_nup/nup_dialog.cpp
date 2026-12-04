@@ -3,8 +3,10 @@
 
 #include <QFile>
 #include <QApplication>
+#include <QDoubleSpinBox>
 #include <QImage>
 #include <QLineEdit>
+#include <QSignalSpy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -12,7 +14,11 @@
 #include <QTimer>
 #include <QtEndian>
 
+#include <cmath>
+
+#include "lichii/configuration/shared_widget.h"
 #include "lichii/nup_dialogs.h"
+#include "lichii/spotlight/settings_page.h"
 
 namespace {
 
@@ -48,6 +54,10 @@ private slots:
     void publisherEdits_data();
     void publisherEdits();
     void cropZoomNumberStaysInSyncWithSlider();
+    void sliderRestoreDoesNotTriggerOverride();
+    void offStepValueSurvivesSliderBinding();
+    void integerSpinProxyUsesNormalizedSource();
+    void doubleSpinProxyUsesNormalizedSource();
 };
 
 void NupDialogTest::renamePreservesBuildIds() {
@@ -175,6 +185,80 @@ void NupDialogTest::cropZoomNumberStaysInSyncWithSlider() {
     QVERIFY(percent_suffix);
     QCOMPARE(slider_after_number, 230);
     QCOMPARE(number_after_slider, 260);
+}
+
+void NupDialogTest::sliderRestoreDoesNotTriggerOverride() {
+    QSlider slider;
+    slider.setRange(0, 100);
+    QSpinBox spinbox;
+    spinbox.setRange(0, 100);
+    ConfigurationShared::LinkSliderToSpinBox(
+        &slider, &spinbox,
+        [](int value) { return value == 25 ? 88 : value; },
+        [](int value) { return value == 88 ? 24 : value; });
+    QSignalSpy actions(&slider, &QAbstractSlider::actionTriggered);
+
+    slider.setValue(25);
+
+    QCOMPARE(spinbox.value(), 88);
+    QCOMPARE(slider.value(), 25);
+    QCOMPARE(actions.count(), 0);
+}
+
+void NupDialogTest::offStepValueSurvivesSliderBinding() {
+    QSlider slider;
+    slider.setRange(0, 4);
+    QDoubleSpinBox spinbox;
+    spinbox.setDecimals(2);
+    spinbox.setRange(0.0, 1.0);
+    spinbox.setSingleStep(0.25);
+    spinbox.setValue(0.30);
+
+    ConfigurationShared::LinkSliderToSpinBox(
+        &slider, &spinbox, [](int position) { return position * 0.25; },
+        [](double value) { return static_cast<int>(std::lround(value / 0.25)); });
+
+    QCOMPARE(spinbox.value(), 0.30);
+    QCOMPARE(slider.value(), 1);
+}
+
+void NupDialogTest::integerSpinProxyUsesNormalizedSource() {
+    QSlider slider;
+    slider.setRange(0, 5);
+    QSpinBox source;
+    source.setRange(0, 10);
+    source.setSingleStep(2);
+    ConfigurationShared::LinkSliderToSpinBox(
+        &slider, &source, [](int position) { return position * 2; },
+        [](int value) { return (value + 1) / 2; });
+    auto* field = Spotlight::SettingsPage::BindSpin(&source, false);
+    auto* proxy = field->findChild<QSpinBox*>();
+    QVERIFY(proxy);
+
+    source.setValue(1);
+
+    QCOMPARE(source.value(), 2);
+    QCOMPARE(proxy->value(), 2);
+}
+
+void NupDialogTest::doubleSpinProxyUsesNormalizedSource() {
+    QSlider slider;
+    slider.setRange(0, 5);
+    QDoubleSpinBox source;
+    source.setRange(0.0, 10.0);
+    source.setSingleStep(2.0);
+    source.setDecimals(1);
+    ConfigurationShared::LinkSliderToSpinBox(
+        &slider, &source, [](int position) { return position * 2.0; },
+        [](double value) { return static_cast<int>(std::lround(value / 2.0)); });
+    auto* field = Spotlight::SettingsPage::BindSpin(&source, false);
+    auto* proxy = field->findChild<QDoubleSpinBox*>();
+    QVERIFY(proxy);
+
+    source.setValue(1.0);
+
+    QCOMPARE(source.value(), 2.0);
+    QCOMPARE(proxy->value(), 2.0);
 }
 
 } // namespace

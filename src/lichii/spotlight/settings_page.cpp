@@ -3175,7 +3175,9 @@ QWidget* SettingsPage::BindSpin(QWidget* source, bool step_buttons, Qt::Alignmen
         copy->setSpecialValueText(spin->specialValueText());
         copy->setDisplayIntegerBase(spin->displayIntegerBase());
         copy->setValue(spin->value());
-        connect(spin, &QSpinBox::valueChanged, copy, &QSpinBox::setValue);
+        connect(spin, &QSpinBox::valueChanged, copy, [spin, copy](int) {
+            copy->setValue(spin->value());
+        });
         connect(copy, &QSpinBox::valueChanged, spin, &QSpinBox::setValue);
         proxy = copy;
     } else if (auto* real = qobject_cast<QDoubleSpinBox*>(source)) {
@@ -3187,7 +3189,9 @@ QWidget* SettingsPage::BindSpin(QWidget* source, bool step_buttons, Qt::Alignmen
         copy->setSuffix(real->suffix());
         copy->setSpecialValueText(real->specialValueText());
         copy->setValue(real->value());
-        connect(real, &QDoubleSpinBox::valueChanged, copy, &QDoubleSpinBox::setValue);
+        connect(real, &QDoubleSpinBox::valueChanged, copy, [real, copy](double) {
+            copy->setValue(real->value());
+        });
         connect(copy, &QDoubleSpinBox::valueChanged, real, &QDoubleSpinBox::setValue);
         proxy = copy;
     } else if (auto* date = qobject_cast<QDateTimeEdit*>(source)) {

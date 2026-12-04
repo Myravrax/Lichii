@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <limits>
+#include <memory>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
@@ -29,6 +30,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QSlider>
@@ -310,16 +312,23 @@ void LinkSliderToSpinBox(QSlider* slider, QSpinBox* spinbox,
         value_to_slider = [](int value) { return value; };
     }
 
-    const auto sync_spinbox = [spinbox, slider_to_value](int value) {
+    const auto syncing_from_slider = std::make_shared<bool>(false);
+    const auto sync_spinbox = [spinbox, slider_to_value, syncing_from_slider](int value) {
         const int next = slider_to_value(value);
         if (spinbox->value() != next) {
+            const QScopedValueRollback syncing(*syncing_from_slider, true);
             spinbox->setValue(next);
         }
     };
-    sync_spinbox(slider->value());
+    slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
+                            slider->maximum()));
     QObject::connect(slider, &QSlider::valueChanged, spinbox, sync_spinbox);
     QObject::connect(spinbox, qOverload<int>(&QSpinBox::valueChanged), slider,
-                     [slider, spinbox, slider_to_value, value_to_slider](int value) {
+                     [slider, spinbox, slider_to_value, value_to_slider,
+                      syncing_from_slider](int value) {
+                         if (*syncing_from_slider) {
+                             return;
+                         }
                          const int next = qBound(slider->minimum(), value_to_slider(value),
                                                  slider->maximum());
                          if (slider->value() != next) {
@@ -343,16 +352,23 @@ void LinkSliderToSpinBox(QSlider* slider, QDoubleSpinBox* spinbox,
         value_to_slider = [](double value) { return static_cast<int>(std::lround(value)); };
     }
 
-    const auto sync_spinbox = [spinbox, slider_to_value](int value) {
+    const auto syncing_from_slider = std::make_shared<bool>(false);
+    const auto sync_spinbox = [spinbox, slider_to_value, syncing_from_slider](int value) {
         const double next = slider_to_value(value);
         if (spinbox->value() != next) {
+            const QScopedValueRollback syncing(*syncing_from_slider, true);
             spinbox->setValue(next);
         }
     };
-    sync_spinbox(slider->value());
+    slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
+                            slider->maximum()));
     QObject::connect(slider, &QSlider::valueChanged, spinbox, sync_spinbox);
     QObject::connect(spinbox, qOverload<double>(&QDoubleSpinBox::valueChanged), slider,
-                     [slider, spinbox, slider_to_value, value_to_slider](double value) {
+                     [slider, spinbox, slider_to_value, value_to_slider,
+                      syncing_from_slider](double value) {
+                         if (*syncing_from_slider) {
+                             return;
+                         }
                          const int next = qBound(slider->minimum(), value_to_slider(value),
                                                  slider->maximum());
                          if (slider->value() != next) {
