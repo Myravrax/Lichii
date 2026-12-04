@@ -469,8 +469,12 @@ Qt::Edges FrameEdges::EdgesAt(QPoint point) const {
 
 WindowDragBar::WindowDragBar(QWidget* parent) : QWidget(parent) {}
 
+void WindowDragBar::SetDoubleClickMaximizationEnabled(bool enabled) {
+    double_click_maximization_enabled = enabled;
+}
+
 void WindowDragBar::AddWindowControls(QHBoxLayout* row, WindowControlSet set) {
-    control_set = set;
+    double_click_maximization_enabled = set == WindowControlSet::All;
     if (!ClientFrame()) {
         return;
     }
@@ -523,7 +527,7 @@ void WindowDragBar::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void WindowDragBar::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (ClientFrame() && control_set == WindowControlSet::All &&
+    if (ClientFrame() && double_click_maximization_enabled &&
         event->button() == Qt::LeftButton) {
         drag_pending = false;
         ToggleMaximized(window());

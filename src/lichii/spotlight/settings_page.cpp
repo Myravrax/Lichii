@@ -1381,6 +1381,7 @@ SettingsPage::SettingsPage(QWidget* parent, bool per_game) : QWidget(parent) {
     sidebar->addWidget(search_pill);
     sidebar->addSpacing(8);
     auto* sidebar_drag = new WindowDragBar(navigation);
+    sidebar_drag->SetDoubleClickMaximizationEnabled(false);
     sidebar_drag->setProperty("spotlightTransparent", true);
     sidebar->addWidget(sidebar_drag, 1);
 

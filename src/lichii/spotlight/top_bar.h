@@ -88,6 +88,7 @@ public:
     explicit WindowDragBar(QWidget* parent);
     void AddWindowControls(QHBoxLayout* row,
                            WindowControlSet set = WindowControlSet::All);
+    void SetDoubleClickMaximizationEnabled(bool enabled);
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -97,7 +98,7 @@ protected:
 
 private:
     QPoint drag_origin;
-    WindowControlSet control_set = WindowControlSet::All;
+    bool double_click_maximization_enabled = true;
     bool drag_pending = false;
 };
 
