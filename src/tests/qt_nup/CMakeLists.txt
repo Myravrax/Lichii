@@ -8,6 +8,8 @@ add_executable(nup_dialog_tests
     ../../lichii/nup_dialogs.h
     ../../lichii/util/icon_search.cpp
     ../../lichii/util/icon_search.h
+    ../../lichii/configuration/configure_post_processing.cpp
+    ../../lichii/configuration/configure_post_processing.h
     ../../lichii/configuration/shared_widget.cpp
     ../../lichii/configuration/shared_widget.h
     ../../lichii/spotlight/dialog.cpp

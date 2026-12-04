@@ -6,6 +6,7 @@
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QLineEdit>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QSpinBox>
@@ -15,10 +16,17 @@
 #include <QtEndian>
 
 #include <cmath>
+#include <filesystem>
+#include <vector>
 
+#include "common/fs/path_util.h"
+#include "common/settings.h"
+#include "lichii/configuration/configure_post_processing.h"
 #include "lichii/configuration/shared_widget.h"
 #include "lichii/nup_dialogs.h"
 #include "lichii/spotlight/settings_page.h"
+#include "video_core/post_processing/fx_chain.h"
+#include "video_core/post_processing/fx_effect.h"
 
 namespace {
 
@@ -55,9 +63,11 @@ private slots:
     void publisherEdits();
     void cropZoomNumberStaysInSyncWithSlider();
     void sliderRestoreDoesNotTriggerOverride();
+    void sliderBindingPreservesLoadedValue();
     void offStepValueSurvivesSliderBinding();
     void integerSpinProxyUsesNormalizedSource();
     void doubleSpinProxyUsesNormalizedSource();
+    void postProcessingEditPersistsWhenSliderDoesNotMove();
 };
 
 void NupDialogTest::renamePreservesBuildIds() {
@@ -205,6 +215,37 @@ void NupDialogTest::sliderRestoreDoesNotTriggerOverride() {
     QCOMPARE(actions.count(), 0);
 }
 
+void NupDialogTest::sliderBindingPreservesLoadedValue() {
+    QSlider slider;
+    slider.setRange(0, 100);
+    slider.setValue(25);
+    QSpinBox spinbox;
+    spinbox.setRange(0, 100);
+
+    ConfigurationShared::LinkSliderToSpinBox(
+        &slider, &spinbox,
+        [](int value) { return value == 25 ? 88 : value; },
+        [](int value) { return value == 88 ? 24 : value; },
+        ConfigurationShared::SliderBindingInitialSource::Slider);
+
+    QCOMPARE(spinbox.value(), 88);
+    QCOMPARE(slider.value(), 25);
+
+    QSlider double_slider;
+    double_slider.setRange(0, 100);
+    double_slider.setValue(25);
+    QDoubleSpinBox double_spinbox;
+    double_spinbox.setRange(0.0, 100.0);
+    ConfigurationShared::LinkSliderToSpinBox(
+        &double_slider, &double_spinbox,
+        [](int value) { return value == 25 ? 88.0 : static_cast<double>(value); },
+        [](double value) { return value == 88.0 ? 24 : static_cast<int>(value); },
+        ConfigurationShared::SliderBindingInitialSource::Slider);
+
+    QCOMPARE(double_spinbox.value(), 88.0);
+    QCOMPARE(double_slider.value(), 25);
+}
+
 void NupDialogTest::offStepValueSurvivesSliderBinding() {
     QSlider slider;
     slider.setRange(0, 4);
@@ -259,6 +300,83 @@ void NupDialogTest::doubleSpinProxyUsesNormalizedSource() {
 
     QCOMPARE(source.value(), 2.0);
     QCOMPARE(proxy->value(), 2.0);
+}
+
+void NupDialogTest::postProcessingEditPersistsWhenSliderDoesNotMove() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+
+    const auto previous_shader_dir = Common::FS::GetEdenPath(Common::FS::EdenPath::PostShaderDir);
+    const auto previous_preset_dir = Common::FS::GetEdenPath(Common::FS::EdenPath::PostPresetDir);
+    const std::string previous_chain_setting = Settings::values.post_shader_chain.GetValue();
+    const auto previous_entries = VideoCore::FxChain::Instance().Entries();
+    const auto restore_eden_path = [](Common::FS::EdenPath kind,
+                                      const std::filesystem::path& path) {
+        std::vector<std::filesystem::path> created;
+        for (auto current = path; !current.empty() && !std::filesystem::is_directory(current);
+             current = current.parent_path()) {
+            created.push_back(current);
+        }
+        std::error_code error;
+        std::filesystem::create_directories(path, error);
+        if (error) {
+            return;
+        }
+        Common::FS::SetEdenPath(kind, path);
+        for (const auto& directory : created) {
+            error.clear();
+            std::filesystem::remove(directory, error);
+        }
+    };
+    const auto cleanup = qScopeGuard([&] {
+        Settings::values.post_shader_chain.SetValue(previous_chain_setting);
+        VideoCore::FxChain::Instance().SetEntries(previous_entries);
+        restore_eden_path(Common::FS::EdenPath::PostShaderDir, previous_shader_dir);
+        restore_eden_path(Common::FS::EdenPath::PostPresetDir, previous_preset_dir);
+    });
+
+    const auto temporary_root = std::filesystem::path(temporary.path().toStdU16String());
+    const auto shader_dir = temporary_root / "post_shaders";
+    const auto preset_dir = temporary_root / "post_presets";
+    QVERIFY(std::filesystem::create_directories(shader_dir));
+    QVERIFY(std::filesystem::create_directories(preset_dir));
+    Common::FS::SetEdenPath(Common::FS::EdenPath::PostShaderDir, shader_dir);
+    Common::FS::SetEdenPath(Common::FS::EdenPath::PostPresetDir, preset_dir);
+
+    VideoCore::ReloadFxCatalog();
+    const auto* effect = VideoCore::FindFxEffect("CartoonSoft.fx");
+    QVERIFY(effect);
+    QVERIFY(effect->Valid());
+
+    VideoCore::FxChainEntry entry;
+    entry.file = "CartoonSoft.fx";
+    entry.technique = "CartoonSoft";
+    VideoCore::FxChain::Instance().SetEntries({entry});
+    VideoCore::FxChain::Instance().SetValue(0, "EdgeStrength", {0.32f, 0.0f, 0.0f, 0.0f});
+    VideoCore::FxChain::Instance().StoreToSettings();
+
+    ConfigurePostProcessing dialog;
+    QDoubleSpinBox* field = nullptr;
+    for (auto* candidate : dialog.findChildren<QDoubleSpinBox*>()) {
+        if (candidate->accessibleName() == QStringLiteral("Edge Strength") &&
+            candidate->property("spotlightBound").toBool()) {
+            field = candidate;
+            break;
+        }
+    }
+    QVERIFY(field);
+    QCOMPARE(qRound(field->value() * 100), 32);
+    QCOMPARE(VideoCore::FxChain::Instance().GetValue(0, "EdgeStrength")[0], 0.32f);
+
+    field->setValue(0.31);
+
+    QCOMPARE(qRound(field->value() * 100), 30);
+    QCOMPARE(VideoCore::FxChain::Instance().GetValue(0, "EdgeStrength")[0], 0.30f);
+    const auto saved_entries =
+        VideoCore::ParseFxChain(Settings::values.post_shader_chain.GetValue());
+    QCOMPARE(saved_entries.size(), size_t{1});
+    QVERIFY(saved_entries[0].values.contains("EdgeStrength"));
+    QCOMPARE(saved_entries[0].values.at("EdgeStrength")[0], 0.30f);
 }
 
 } // namespace

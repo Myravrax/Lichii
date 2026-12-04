@@ -402,11 +402,17 @@ void ConfigurePostProcessing::BuildUniformRow(int index, const VideoCore::FxUnif
             static_cast<int>(std::lround((value[component] - uniform.ui_min) / uniform.ui_step)));
 
         const auto desc = uniform;
-        connect(slider, &QSlider::valueChanged, this, [index, name, desc, component](int steps) {
+        const auto store_value = [index, name, desc, component](float value) {
             auto next = CurrentValue(index, desc);
-            next[component] = desc.ui_min + static_cast<float>(steps) * desc.ui_step;
+            if (next[component] == value) {
+                return;
+            }
+            next[component] = value;
             VideoCore::FxChain::Instance().SetValue(static_cast<size_t>(index), name, next);
             VideoCore::FxChain::Instance().StoreToSettings();
+        };
+        connect(slider, &QSlider::valueChanged, this, [store_value, desc](int steps) {
+            store_value(desc.ui_min + static_cast<float>(steps) * desc.ui_step);
         });
 
         const double minimum = uniform.ui_min;
@@ -430,6 +436,10 @@ void ConfigurePostProcessing::BuildUniformRow(int index, const VideoCore::FxUnif
                 [minimum, step](int current) {
                     return static_cast<int>(std::lround((current - minimum) / step));
                 });
+            connect(spinbox, qOverload<int>(&QSpinBox::valueChanged), this,
+                    [spinbox, store_value](int) {
+                        store_value(static_cast<float>(spinbox->value()));
+                    });
             value_field = spinbox;
         } else {
             auto* spinbox = new QDoubleSpinBox(sources);
@@ -446,6 +456,10 @@ void ConfigurePostProcessing::BuildUniformRow(int index, const VideoCore::FxUnif
                 [minimum, step](double current) {
                     return static_cast<int>(std::lround((current - minimum) / step));
                 });
+            connect(spinbox, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
+                    [spinbox, store_value](double) {
+                        store_value(static_cast<float>(spinbox->value()));
+                    });
             value_field = spinbox;
         }
 

@@ -304,7 +304,8 @@ QWidget* Widget::CreateLineEdit(std::function<std::string()>& serializer,
 // Spotlight mirrors these source spin boxes; keep valueChanged observable to those proxies.
 void LinkSliderToSpinBox(QSlider* slider, QSpinBox* spinbox,
                          std::function<int(int)> slider_to_value,
-                         std::function<int(int)> value_to_slider) {
+                         std::function<int(int)> value_to_slider,
+                         SliderBindingInitialSource initial_source) {
     if (!slider_to_value) {
         slider_to_value = [](int value) { return value; };
     }
@@ -320,8 +321,12 @@ void LinkSliderToSpinBox(QSlider* slider, QSpinBox* spinbox,
             spinbox->setValue(next);
         }
     };
-    slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
-                            slider->maximum()));
+    if (initial_source == SliderBindingInitialSource::Slider) {
+        sync_spinbox(slider->value());
+    } else {
+        slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
+                                slider->maximum()));
+    }
     QObject::connect(slider, &QSlider::valueChanged, spinbox, sync_spinbox);
     QObject::connect(spinbox, qOverload<int>(&QSpinBox::valueChanged), slider,
                      [slider, spinbox, slider_to_value, value_to_slider,
@@ -344,7 +349,8 @@ void LinkSliderToSpinBox(QSlider* slider, QSpinBox* spinbox,
 
 void LinkSliderToSpinBox(QSlider* slider, QDoubleSpinBox* spinbox,
                          std::function<double(int)> slider_to_value,
-                         std::function<int(double)> value_to_slider) {
+                         std::function<int(double)> value_to_slider,
+                         SliderBindingInitialSource initial_source) {
     if (!slider_to_value) {
         slider_to_value = [](int value) { return static_cast<double>(value); };
     }
@@ -360,8 +366,12 @@ void LinkSliderToSpinBox(QSlider* slider, QDoubleSpinBox* spinbox,
             spinbox->setValue(next);
         }
     };
-    slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
-                            slider->maximum()));
+    if (initial_source == SliderBindingInitialSource::Slider) {
+        sync_spinbox(slider->value());
+    } else {
+        slider->setValue(qBound(slider->minimum(), value_to_slider(spinbox->value()),
+                                slider->maximum()));
+    }
     QObject::connect(slider, &QSlider::valueChanged, spinbox, sync_spinbox);
     QObject::connect(spinbox, qOverload<double>(&QDoubleSpinBox::valueChanged), slider,
                      [slider, spinbox, slider_to_value, value_to_slider,
@@ -470,7 +480,8 @@ QWidget* Widget::CreateSlider(bool reversed, float multiplier, const QString& gi
         const int last = slider_to_value(slider->maximum());
         slider_spinbox->setRange(std::min(first, last), std::max(first, last));
         slider_spinbox->setSingleStep(std::max(1, static_cast<int>(std::lround(std::abs(multiplier)))));
-        LinkSliderToSpinBox(slider, slider_spinbox, slider_to_value, value_to_slider);
+        LinkSliderToSpinBox(slider, slider_spinbox, slider_to_value, value_to_slider,
+                            SliderBindingInitialSource::Slider);
     } else {
         CreateFloatSlider(setting, multiplier, slider, serializer, restore_func);
         const int max_val = slider->maximum();
@@ -484,7 +495,8 @@ QWidget* Widget::CreateSlider(bool reversed, float multiplier, const QString& gi
         const int last = slider_to_value(slider->maximum());
         slider_spinbox->setRange(std::min(first, last), std::max(first, last));
         slider_spinbox->setSingleStep(1);
-        LinkSliderToSpinBox(slider, slider_spinbox, slider_to_value, value_to_slider);
+        LinkSliderToSpinBox(slider, slider_spinbox, slider_to_value, value_to_slider,
+                            SliderBindingInitialSource::Slider);
     }
 
     slider->setInvertedAppearance(reversed);
