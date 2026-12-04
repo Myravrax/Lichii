@@ -2,9 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <QFile>
+#include <QApplication>
+#include <QImage>
 #include <QLineEdit>
+#include <QSlider>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QtEndian>
 
 #include "lichii/nup_dialogs.h"
@@ -42,6 +47,7 @@ private slots:
     void renamePreservesBuildIds();
     void publisherEdits_data();
     void publisherEdits();
+    void cropZoomNumberStaysInSyncWithSlider();
 };
 
 void NupDialogTest::renamePreservesBuildIds() {
@@ -124,6 +130,51 @@ void NupDialogTest::publisherEdits() {
         QCOMPARE(ReadRecord(path, 0, 0x0007), ReadRecord(fixture, 0, 0x0007));
         QCOMPARE(ReadRecord(path, 1, 0x0007), ReadRecord(fixture, 1, 0x0007));
     }
+}
+
+void NupDialogTest::cropZoomNumberStaysInSyncWithSlider() {
+    QImage image(128, 80, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    bool field_found = false;
+    bool percent_suffix = false;
+    int slider_after_number = -1;
+    int number_after_slider = -1;
+    QTimer timer;
+    timer.setSingleShot(true);
+    connect(&timer, &QTimer::timeout, &timer, [&] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog == nullptr) {
+            return;
+        }
+        auto* slider = dialog->findChild<QSlider*>();
+        QSpinBox* field = nullptr;
+        for (auto* candidate : dialog->findChildren<QSpinBox*>()) {
+            if (candidate->isVisible() &&
+                candidate->accessibleName() == QStringLiteral("Zoom")) {
+                field = candidate;
+                break;
+            }
+        }
+        if (slider == nullptr || field == nullptr) {
+            dialog->reject();
+            return;
+        }
+        field_found = true;
+        percent_suffix = field->suffix() == QStringLiteral("%");
+        field->setValue(230);
+        slider_after_number = slider->value();
+        slider->setValue(260);
+        number_after_slider = field->value();
+        dialog->reject();
+    });
+    timer.start();
+
+    const auto crop = ChooseIconCrop(image, nullptr);
+    QVERIFY(!crop.has_value());
+    QVERIFY(field_found);
+    QVERIFY(percent_suffix);
+    QCOMPARE(slider_after_number, 230);
+    QCOMPARE(number_after_slider, 260);
 }
 
 } // namespace
