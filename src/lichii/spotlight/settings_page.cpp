@@ -1475,7 +1475,7 @@ SettingsPage::SettingsPage(QWidget* parent, bool per_game) : QWidget(parent) {
         const int category = current_category;
         show_advanced = checked;
         UpdateAdvanced();
-        emit AdvancedModeChanged(category, checked);
+        emit AdvancedModeChanged(category, checked, filtering);
     });
     auto* focus_search = new QShortcut(QKeySequence::Find, this);
     connect(focus_search, &QShortcut::activated, search, [this] {

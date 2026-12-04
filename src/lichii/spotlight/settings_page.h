@@ -202,7 +202,7 @@ public:
 
 signals:
     void BackRequested();
-    void AdvancedModeChanged(int category, bool enabled);
+    void AdvancedModeChanged(int category, bool enabled, bool filtering);
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

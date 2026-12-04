@@ -2595,8 +2595,9 @@ void ConfigureDialog::BuildControls(int category, int shortcuts) {
     }
     settings_page->AddPage(category, pages[8], tr("Input devices"));
     connect(settings_page, &SettingsPage::AdvancedModeChanged, this,
-            [this, mapping, category, page = pages[8]](int changed_category, bool advanced) {
-                if (changed_category == mapping && advanced) {
+            [this, mapping, category, page = pages[8]](int changed_category, bool advanced,
+                                                       bool filtering) {
+                if (changed_category == mapping && advanced && !filtering) {
                     settings_page->ShowAdvancedPage(category, page);
                 }
             });
