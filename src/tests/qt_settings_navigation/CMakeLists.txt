@@ -30,3 +30,15 @@ if(NOT MSVC)
 endif()
 add_test(NAME settings_navigation COMMAND settings_navigation_tests)
 set_tests_properties(settings_navigation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(player_selection_tests
+    player_selection.cpp
+    ../../lichii/configuration/configuration_shared.cpp
+    ../../lichii/configuration/configuration_shared.h
+    ../../lichii/spotlight/theme.cpp
+    ../../lichii/spotlight/widgets.cpp
+)
+target_include_directories(player_selection_tests PRIVATE ../..)
+target_link_libraries(player_selection_tests PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME player_selection COMMAND player_selection_tests)
+set_tests_properties(player_selection PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

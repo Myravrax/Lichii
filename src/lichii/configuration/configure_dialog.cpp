@@ -2492,8 +2492,6 @@ void ConfigureDialog::BuildControls(int category, int shortcuts) {
     for (auto* state : connected) {
         connect(state, &QAbstractButton::toggled, count, sync_count);
     }
-    connect(player_picker, &Spotlight::SegmentedControl::CurrentChanged, player_pages,
-            &QStackedWidget::setCurrentIndex);
     settings_page->AddBlock(category, picker, tr("Players"));
     settings_page->AddBlock(category, player_pages, tr("Controller and profile"));
 
@@ -2504,8 +2502,8 @@ void ConfigureDialog::BuildControls(int category, int shortcuts) {
     for (auto* state : connected) {
         connected_toggles->addWidget(SettingsPage::BindToggle(state));
     }
-    connect(player_picker, &Spotlight::SegmentedControl::CurrentChanged, connected_toggles,
-            &QStackedWidget::setCurrentIndex);
+    ConfigurationShared::ConnectPlayerSelection(player_picker, input_tabs, player_pages,
+                                                connected_toggles);
     SettingsPage::AddRow(controllers, tr("Connected"),
                          tr("The player picked above; players connect in order"),
                          QStringLiteral("power"), Tints::Blue(), connected_toggles);

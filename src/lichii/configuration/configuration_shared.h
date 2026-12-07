@@ -13,6 +13,12 @@
 class QObject;
 class QScrollArea;
 class QSize;
+class QStackedWidget;
+class QTabWidget;
+
+namespace Spotlight {
+class SegmentedControl;
+}
 
 namespace ConfigurationShared {
 
@@ -28,6 +34,10 @@ void UseToggles(QWidget* root);
 
 /// Resizes a dialog to its preferred size, shrunk to fit the screen it opens on.
 void FitToScreen(QWidget* dialog, const QSize& preferred);
+
+/// Keeps the Controls and Map buttons player selection in sync both ways.
+void ConnectPlayerSelection(Spotlight::SegmentedControl* player_picker, QTabWidget* input_tabs,
+                            QStackedWidget* player_pages, QStackedWidget* connected_toggles);
 
 class Tab : public QWidget {
     Q_OBJECT

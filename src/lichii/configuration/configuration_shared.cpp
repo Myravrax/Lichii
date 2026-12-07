@@ -8,7 +8,11 @@
 #include <QCheckBox>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSignalBlocker>
+#include <QStackedWidget>
+#include <QTabWidget>
 #include "lichii/configuration/configuration_shared.h"
+#include "lichii/spotlight/widgets.h"
 
 namespace ConfigurationShared {
 
@@ -50,6 +54,24 @@ void FitToScreen(QWidget* dialog, const QSize& preferred) {
     const QSize available = screen->availableGeometry().size() * 9 / 10;
     dialog->resize(std::min(preferred.width(), available.width()),
                    std::min(preferred.height(), available.height()));
+}
+
+void ConnectPlayerSelection(Spotlight::SegmentedControl* player_picker, QTabWidget* input_tabs,
+                            QStackedWidget* player_pages, QStackedWidget* connected_toggles) {
+    QObject::connect(player_picker, &Spotlight::SegmentedControl::CurrentChanged, player_pages,
+                     &QStackedWidget::setCurrentIndex);
+    QObject::connect(player_picker, &Spotlight::SegmentedControl::CurrentChanged,
+                     connected_toggles, &QStackedWidget::setCurrentIndex);
+    QObject::connect(player_picker, &Spotlight::SegmentedControl::CurrentChanged, input_tabs,
+                     &QTabWidget::setCurrentIndex);
+    const auto synchronize = [player_picker, player_pages, connected_toggles](int index) {
+        const QSignalBlocker blocker(player_picker);
+        player_picker->SetCurrentIndex(index);
+        player_pages->setCurrentIndex(index);
+        connected_toggles->setCurrentIndex(index);
+    };
+    QObject::connect(input_tabs, &QTabWidget::currentChanged, player_picker, synchronize);
+    synchronize(input_tabs->currentIndex());
 }
 
 Tab::Tab(std::shared_ptr<std::vector<Tab*>> group, QWidget* parent) : QWidget(parent) {
