@@ -266,8 +266,7 @@ QWidget* ConfigureInput::MappingPage() {
     for (int i = 0; i < player_pages_count; ++i) {
         player_names.append(tr("P%1").arg(i + 1));
     }
-    if (ui->tabWidget->currentIndex() < 0 ||
-        ui->tabWidget->currentIndex() >= player_pages_count) {
+    if (ui->tabWidget->currentIndex() >= player_pages_count) {
         if (player_pages_count > 0) {
             ui->tabWidget->setCurrentIndex(0);
         }
